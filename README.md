@@ -39,6 +39,18 @@ FILES_CHECKED 24
 RESULT PASS
 ```
 
+## Verificar en local
+
+```bash
+python -m pip install -r requirements-dev.txt
+python geo-control-plane/scripts/validate_yaml.py   # integridad documental
+python -m pytest tests/ -q                          # 13 pruebas
+python -m ruff check .                              # estilo
+```
+
+El workflow `.github/workflows/validate.yml` ejecuta lo mismo en Ubuntu y Windows
+sobre Python 3.11, 3.12 y 3.13, mas un job de lint independiente.
+
 ## Public Safety Position
 
 This public edition is documentation and validation only. It does not include runtime dumps, credentials, backups, private prompts, package logs, API keys, or machine-specific configuration.
