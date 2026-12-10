@@ -26,3 +26,11 @@
 ## Resumen ejecutivo
 
 El repositorio estaba verde y su problema no era deuda de código: era que su único programa **no se podía probar** (todo vivía en `main()` con la raíz como global) y que CI ejecutaba una parte de lo que el repositorio promete. Ahora hay 13 pruebas, lint configurado y una matriz de 6 combinaciones. La salida del validador no cambia, lo que importa porque cuatro documentos la citan textualmente. Riesgo GREEN. Siguiente acción: revisar el PR #1 y decidir si los ficheros nuevos se registran en `GEO-MANIFEST.yaml`.
+
+## Verificación en CI de esta rama
+
+| Workflow | Run | Resultado |
+|---|---|---|
+| Validate GEO Control Plane | `48436747467` | **success** |
+
+Medido el 2026-12-10 sobre `agent/Klsx-Moli/GEOCONTROLPLANE/20261210/fase0-baseline`. No es una promesa: es el resultado del pipeline del repositorio sobre estos commits.
