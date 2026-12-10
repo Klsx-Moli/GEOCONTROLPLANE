@@ -1,18 +1,33 @@
 #!/usr/bin/env python3
-from pathlib import Path
-import sys
-import yaml
+"""Validador de integridad documental del GEO Control Plane.
 
+Comprueba cuatro invariantes:
+
+1. Todos los YAML del repositorio parsean.
+2. Todos los ficheros canonicos existen.
+3. El manifiesto declara cada fichero canonico.
+4. El README registra el producto y sus rutas principales.
+
+El modulo expone ``validate()`` para poder probarse sin subproceso; el
+punto de entrada CLI mantiene el formato de salida historico.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_ROOT = ROOT.parent
 
-YAML_FILES = [
-    ROOT / "GEO-MANIFEST.yaml",
-    REPOSITORY_ROOT / ".github/workflows/validate.yml",
-]
+YAML_TARGETS = (
+    "GEO-MANIFEST.yaml",
+    "../.github/workflows/validate.yml",
+)
 
-REQUIRED_FILES = [
+REQUIRED_FILES = (
     "README.md",
     "LICENSE",
     "SECURITY.md",
@@ -30,9 +45,9 @@ REQUIRED_FILES = [
     "examples/diverge-example.md",
     "examples/validate-yaml-example.md",
     "scripts/validate_yaml.py",
-]
+)
 
-REPOSITORY_FILES = [
+REPOSITORY_FILES = (
     "../README.md",
     "../LICENSE",
     "../SECURITY.md",
@@ -40,45 +55,64 @@ REPOSITORY_FILES = [
     "../CODE_OF_CONDUCT.md",
     "../.gitignore",
     "../.github/workflows/validate.yml",
-]
+)
+
+README_MARKERS = ("GEO Control Plane", "Core Routes")
 
 
 def load_yaml(path: Path):
+    """Carga un YAML en UTF-8."""
     with path.open("r", encoding="utf-8") as handle:
         return yaml.safe_load(handle)
 
 
-def main() -> int:
-    for path in YAML_FILES:
-        load_yaml(path)
+def validate(root: Path = ROOT) -> list[str]:
+    """Devuelve el informe de validacion; ``RESULT PASS`` si todo cuadra."""
+    for relative in YAML_TARGETS:
+        path = root / relative
+        try:
+            load_yaml(path)
+        except (OSError, yaml.YAMLError) as exc:
+            return [f"YAML_PARSE_FAIL {relative} {type(exc).__name__}"]
 
-    manifest = load_yaml(ROOT / "GEO-MANIFEST.yaml")
-    canonical_files = manifest.get("canonical_files", [])
-    repository_files = manifest.get("repository_files", [])
+    manifest = load_yaml(root / "GEO-MANIFEST.yaml")
+    if not isinstance(manifest, dict):
+        return ["MANIFEST_FORMAT_FAIL no es un mapping"]
 
-    missing = [file for file in REQUIRED_FILES if not (ROOT / file).exists()]
-    missing += [file for file in REPOSITORY_FILES if not (ROOT / file).exists()]
+    canonical_files = manifest.get("canonical_files") or []
+    repository_files = manifest.get("repository_files") or []
+
+    missing = [name for name in REQUIRED_FILES if not (root / name).exists()]
+    missing += [name for name in REPOSITORY_FILES if not (root / name).exists()]
     if missing:
-        print("FILES_MISSING " + ",".join(missing))
-        return 1
+        return ["FILES_MISSING " + ",".join(missing)]
 
-    unregistered = [file for file in REQUIRED_FILES if file not in canonical_files]
-    unregistered += [file for file in REPOSITORY_FILES if file not in repository_files]
+    unregistered = [name for name in REQUIRED_FILES if name not in canonical_files]
+    unregistered += [name for name in REPOSITORY_FILES if name not in repository_files]
     if unregistered:
-        print("MANIFEST_INDEX_FAIL " + ",".join(unregistered))
-        return 1
+        return ["MANIFEST_INDEX_FAIL " + ",".join(unregistered)]
 
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    if "GEO Control Plane" not in readme or "Core Routes" not in readme:
-        print("README_REGISTRATION_FAIL")
-        return 1
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    if any(marker not in readme for marker in README_MARKERS):
+        return ["README_REGISTRATION_FAIL"]
 
-    print(f"YAML_PARSE_PASS {len(YAML_FILES)}")
-    print("MANIFEST_INDEX_PASS")
-    print("README_REGISTRATION_PASS")
-    print("FILES_CHECKED 24")
-    print("RESULT PASS")
-    return 0
+    return [
+        f"YAML_PARSE_PASS {len(YAML_TARGETS)}",
+        "MANIFEST_INDEX_PASS",
+        "README_REGISTRATION_PASS",
+        f"FILES_CHECKED {len(REQUIRED_FILES) + len(REPOSITORY_FILES)}",
+        "RESULT PASS",
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Punto de entrada CLI."""
+    args = sys.argv[1:] if argv is None else argv
+    root = Path(args[0]).resolve() if args else ROOT
+    report = validate(root)
+    for line in report:
+        print(line)
+    return 0 if report[-1] == "RESULT PASS" else 1
 
 
 if __name__ == "__main__":

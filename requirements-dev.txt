@@ -1,0 +1,5 @@
+# Dependencias de desarrollo y validacion.
+# El producto no tiene runtime: solo este validador documental.
+pyyaml>=6.0
+pytest>=8.0
+ruff==0.14.6
